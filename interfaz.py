@@ -189,9 +189,13 @@ class EspectroApp:
             "B": {"S": 1.00, "r": 4.50, "T_0": 0.30, "p": 1.60, "q": 3.00, "T1": 0.27},
             "C": {"S": 1.05, "r": 4.50, "T_0": 0.40, "p": 1.50, "q": 3.00, "T1": 0.35},
             "D": {"S": 1.00, "r": 3.50, "T_0": 0.60, "p": 1.00, "q": 2.50, "T1": 0.41},
-            "E": {"S": 1.00, "r": 3.00, "T_0": 1.20, "p": 1.00, "q": 2.70, "T1": 0.79},
-            "F": None  # Indica que se requiere espectro de sitio
+            "E": {"S": 1.00, "r": 3.00, "T_0": 1.20, "p": 1.00, "q": 2.70, "T1": 0.79},            # ... (dentro de calcular_espectro)
             }
+            
+            if suelo == "F":
+                messagebox.showwarning("Atención", "El Suelo Tipo F requiere un estudio especial de sitio (NCh2369).")
+                return
+            
             S, r, T_0, p, q, T1 = parametros_suelo[suelo].values()
             
             # Aceleración efectiva máxima, y de referencia, del suelo
@@ -333,8 +337,59 @@ class EspectroApp:
             messagebox.showerror("Error", str(e))
 
     def exportar_datos(self):
-        # Misma lógica anterior...
-        pass
+        if not hasattr(self, 'data_cache'):
+            messagebox.showwarning("Advertencia", "No hay datos para exportar. Calcule el espectro primero.")
+            return
+
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".xlsx",
+            filetypes=[("Archivos de Excel", "*.xlsx"), ("Todos los archivos", "*.*")],
+            title="Guardar resultados"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            import openpyxl
+            from openpyxl.drawing.image import Image as XLImage
+
+            # 1. Recuperar parámetros desde la tabla de la interfaz (Treeview)
+            params_data = []
+            for item in self.tree_params.get_children():
+                params_data.append(self.tree_params.item(item)['values'])
+            
+            df_params = pd.DataFrame(params_data, columns=["Parámetro", "Valor", "Unidad"])
+
+            # 2. Guardar en Excel con múltiples hojas
+            with pd.ExcelWriter(file_path, engine='openpyxl') as writer:
+                # Hoja 1: Resumen (Tabla + Gráfico)
+                df_params.to_excel(writer, sheet_name='Resumen', index=False, startrow=0, startcol=0)
+                
+                # Hoja 2: Datos de la curva
+                self.data_cache.to_excel(writer, sheet_name='Datos Curva', index=False)
+                
+                # 3. Insertar Gráfico en Hoja 1
+                workbook = writer.book
+                worksheet = writer.sheets['Resumen']
+                
+                # Generar imagen desde la figura de Matplotlib
+                img_buffer = io.BytesIO()
+                self.fig.savefig(img_buffer, format='png', dpi=100, facecolor='w', bbox_inches='tight')
+                img_buffer.seek(0)
+                
+                # Crear objeto imagen de openpyxl
+                img = XLImage(img_buffer)
+                
+                # Insertar imagen desplazada (Columna E)
+                worksheet.add_image(img, 'E2')
+            
+            messagebox.showinfo("Exportar", "Datos exportados exitosamente.")
+            
+        except ImportError:
+            messagebox.showerror("Error", "Se requiere la librería 'openpyxl' instalada.\nEjecute: pip install openpyxl")
+        except Exception as e:
+            messagebox.showerror("Error de Exportación", f"No se pudo guardar el archivo.\nError: {e}")
 
     def copiar_grafico(self):
         if not HAS_CLIPBOARD:
