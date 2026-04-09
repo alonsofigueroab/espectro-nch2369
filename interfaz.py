@@ -1,16 +1,23 @@
+import sys
+import logging
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import pandas as pd
 import numpy as np
 import io
 
-try:
-    import win32clipboard
-    from PIL import Image
-    HAS_CLIPBOARD = True
-except ImportError as e:
-    print(f"Advertencia: Funcionalidad de portapapeles desactivada. Error: {e}")
-    HAS_CLIPBOARD = False
+logging.basicConfig(level=logging.INFO)
+
+HAS_CLIPBOARD = False
+
+if sys.platform == "win32":
+    try:
+        import win32clipboard
+        from PIL import Image
+        HAS_CLIPBOARD = True
+    except ImportError as e:
+        logging.warning(f"Error al cargar librerías de portapapeles en Windows. Error: {e}")
+        HAS_CLIPBOARD = False
 
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
@@ -254,6 +261,7 @@ class EspectroApp:
                 ("Coeficiente de Importancia (I)", f"{I:.2f}", "-"),
                 ("Zona Sísmica", zona, "-"),
                 ("Aceleración Efectiva (A0)", f"{A_0:.2f}", "g"),
+                ("Aceleración de Referencia (Ar)", f"{A_r:.2f}", "g"),
                 ("Tipo de Suelo", suelo, "-"),
                 ("Parámetro S", f"{S:.2f}", "-"),
                 ("Parámetro T0", f"{T_0:.2f}", "s"),
